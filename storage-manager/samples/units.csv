@@ -1,0 +1,10 @@
+unit_id,size,monthly_rate,location,notes
+A-001,5x5,55,Building A,
+A-002,5x10,85,Building A,
+A-003,10x10,135,Building A,
+A-004,10x15,175,Building A,Corner unit
+A-005,10x20,225,Building A,
+B-001,5x10,85,Building B,
+B-002,10x10,135,Building B,
+B-003,Climate 10x10,175,Building B,Climate-controlled
+B-004,10x20,225,Building B,

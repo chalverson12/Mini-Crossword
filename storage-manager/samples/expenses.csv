@@ -1,0 +1,6 @@
+expense_id,date,category,amount,vendor,notes
+E-0001,2026-05-02,Utilities,342.50,City Power,April electric
+E-0002,2026-05-05,Maintenance,180.00,Acme Repairs,Fixed gate sensor
+E-0003,2026-05-10,Supplies,64.75,Hardware Plus,Locks and signage
+E-0004,2026-05-12,Insurance,410.00,StoreSafe Ins.,Monthly premium
+E-0005,2026-05-18,Marketing,75.00,Local Ads,Newspaper listing

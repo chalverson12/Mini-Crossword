@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Storage Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .tab-btn.active { background-color: #1F2937; color: white; }
+        .tab-btn { transition: background-color 0.15s; }
+        table { border-collapse: collapse; }
+        th, td { padding: 6px 10px; text-align: left; font-size: 0.875rem; border-bottom: 1px solid #E5E7EB; }
+        th { background: #F9FAFB; font-weight: 600; color: #374151; position: sticky; top: 0; }
+        tr:hover td { background: #F9FAFB; }
+        .pill { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+        .pill-green { background: #DCFCE7; color: #166534; }
+        .pill-red   { background: #FEE2E2; color: #991B1B; }
+        .pill-amber { background: #FEF3C7; color: #92400E; }
+        .pill-gray  { background: #F3F4F6; color: #374151; }
+        .stat-card { background: white; border: 1px solid #E5E7EB; border-radius: 0.5rem; padding: 1rem; }
+        .stat-num { font-size: 1.75rem; font-weight: 700; color: #111827; }
+        .stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #6B7280; font-weight: 600; }
+        input[type=text], input[type=number], input[type=date], input[type=email], select, textarea {
+            border: 1px solid #D1D5DB; border-radius: 0.375rem; padding: 6px 10px; font-size: 0.875rem; width: 100%;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: #3B82F6; box-shadow: 0 0 0 2px rgba(59,130,246,0.3);
+        }
+        .btn { padding: 6px 14px; border-radius: 0.375rem; font-weight: 600; font-size: 0.875rem; cursor: pointer; border: 1px solid transparent; }
+        .btn-primary { background: #1F2937; color: white; }
+        .btn-primary:hover { background: #111827; }
+        .btn-secondary { background: white; color: #1F2937; border-color: #D1D5DB; }
+        .btn-secondary:hover { background: #F9FAFB; }
+        .btn-danger { background: #FEE2E2; color: #991B1B; border-color: #FCA5A5; }
+        .btn-danger:hover { background: #FECACA; }
+        .scroll-table { max-height: 70vh; overflow: auto; border: 1px solid #E5E7EB; border-radius: 0.5rem; }
+        .hidden { display: none; }
+        @media print {
+            nav, .no-print { display: none !important; }
+            .stat-card { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+<div class="max-w-7xl mx-auto p-4 md:p-6">
+    <header class="flex items-center justify-between mb-4 no-print">
+        <div>
+            <h1 class="text-2xl font-bold">Mini Storage Manager</h1>
+            <p class="text-sm text-gray-500">Occupancy, finances, and weekly reports</p>
+        </div>
+        <div class="text-right text-sm text-gray-500">
+            <div id="todayLabel"></div>
+            <div id="dataSummary" class="text-xs mt-1"></div>
+        </div>
+    </header>
+
+    <nav class="flex flex-wrap gap-2 mb-6 no-print">
+        <button class="tab-btn btn btn-secondary" data-tab="dashboard">Weekly Report</button>
+        <button class="tab-btn btn btn-secondary" data-tab="units">Units</button>
+        <button class="tab-btn btn btn-secondary" data-tab="leases">Tenants &amp; Leases</button>
+        <button class="tab-btn btn btn-secondary" data-tab="payments">Payments</button>
+        <button class="tab-btn btn btn-secondary" data-tab="expenses">Expenses</button>
+        <button class="tab-btn btn btn-secondary" data-tab="io">Import / Export</button>
+        <button class="tab-btn btn btn-secondary" data-tab="help">Help</button>
+    </nav>
+
+    <!-- ============ WEEKLY REPORT / DASHBOARD ============ -->
+    <section id="tab-dashboard" class="tab-panel">
+        <div class="flex items-center justify-between mb-4 no-print">
+            <div class="flex items-center gap-2">
+                <label class="text-sm font-medium text-gray-700">Week of:</label>
+                <input type="date" id="reportWeek" class="!w-44">
+                <button id="thisWeekBtn" class="btn btn-secondary">This week</button>
+            </div>
+            <button onclick="window.print()" class="btn btn-secondary">Print / Save PDF</button>
+        </div>
+
+        <div id="reportRange" class="text-sm text-gray-500 mb-4"></div>
+
+        <!-- Occupancy -->
+        <h2 class="text-lg font-semibold mb-2">Occupancy snapshot</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <div class="stat-card"><div class="stat-label">Total units</div><div class="stat-num" id="statTotalUnits">0</div></div>
+            <div class="stat-card"><div class="stat-label">Occupied</div><div class="stat-num" id="statOccupied">0</div></div>
+            <div class="stat-card"><div class="stat-label">Vacant</div><div class="stat-num" id="statVacant">0</div></div>
+            <div class="stat-card"><div class="stat-label">Occupancy %</div><div class="stat-num" id="statOccPct">0%</div></div>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+            <div class="stat-card"><div class="stat-label">Move-ins this week</div><div class="stat-num" id="statMoveIns">0</div></div>
+            <div class="stat-card"><div class="stat-label">Move-outs this week</div><div class="stat-num" id="statMoveOuts">0</div></div>
+            <div class="stat-card"><div class="stat-label">Net turnover</div><div class="stat-num" id="statNetTurn">0</div></div>
+            <div class="stat-card"><div class="stat-label">Expected monthly rent</div><div class="stat-num" id="statExpectedRent">$0</div></div>
+        </div>
+
+        <!-- Financials -->
+        <h2 class="text-lg font-semibold mb-2">Financials this week</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <div class="stat-card"><div class="stat-label">Revenue collected</div><div class="stat-num text-green-700" id="statRevenue">$0</div></div>
+            <div class="stat-card"><div class="stat-label">Expenses</div><div class="stat-num text-red-700" id="statExpenses">$0</div></div>
+            <div class="stat-card"><div class="stat-label">Net income</div><div class="stat-num" id="statNet">$0</div></div>
+            <div class="stat-card"><div class="stat-label">Past-due balance</div><div class="stat-num text-amber-700" id="statPastDue">$0</div></div>
+        </div>
+
+        <!-- Overdue -->
+        <h2 class="text-lg font-semibold mb-2">Past-due tenants</h2>
+        <div class="scroll-table mb-8">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Unit</th><th>Tenant</th><th>Paid through</th><th>Days late</th><th class="text-right">Est. owed</th><th>Contact</th>
+                </tr></thead>
+                <tbody id="overdueTable"></tbody>
+            </table>
+        </div>
+
+        <!-- Upcoming move-outs -->
+        <h2 class="text-lg font-semibold mb-2">Upcoming move-outs (next 14 days)</h2>
+        <div class="scroll-table mb-8">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Unit</th><th>Tenant</th><th>Lease ends</th><th>Days away</th><th>Contact</th>
+                </tr></thead>
+                <tbody id="upcomingTable"></tbody>
+            </table>
+        </div>
+
+        <!-- Payments this week -->
+        <h2 class="text-lg font-semibold mb-2">Payments received this week</h2>
+        <div class="scroll-table mb-8">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Date</th><th>Unit</th><th>Tenant</th><th class="text-right">Amount</th><th>Method</th><th>Notes</th>
+                </tr></thead>
+                <tbody id="weekPaymentsTable"></tbody>
+            </table>
+        </div>
+
+        <!-- Expenses this week -->
+        <h2 class="text-lg font-semibold mb-2">Expenses this week</h2>
+        <div class="scroll-table">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Date</th><th>Category</th><th>Vendor</th><th class="text-right">Amount</th><th>Notes</th>
+                </tr></thead>
+                <tbody id="weekExpensesTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ============ UNITS ============ -->
+    <section id="tab-units" class="tab-panel hidden">
+        <div class="flex flex-wrap items-end gap-2 mb-4">
+            <div class="flex-1 min-w-[200px]"><label class="stat-label">Search</label><input type="text" id="unitSearch" placeholder="ID, size, notes..."></div>
+            <div><label class="stat-label">Size</label><select id="unitSizeFilter"><option value="">All</option></select></div>
+            <div><label class="stat-label">Status</label><select id="unitStatusFilter"><option value="">All</option><option value="occupied">Occupied</option><option value="vacant">Vacant</option></select></div>
+            <button id="addUnitBtn" class="btn btn-primary">+ Add unit</button>
+        </div>
+        <div class="text-xs text-gray-500 mb-2" id="unitsCount"></div>
+        <div class="scroll-table">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Unit ID</th><th>Size</th><th class="text-right">Monthly rate</th><th>Status</th><th>Tenant</th><th>Notes</th><th></th>
+                </tr></thead>
+                <tbody id="unitsTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ============ LEASES ============ -->
+    <section id="tab-leases" class="tab-panel hidden">
+        <div class="flex flex-wrap items-end gap-2 mb-4">
+            <div class="flex-1 min-w-[200px]"><label class="stat-label">Search</label><input type="text" id="leaseSearch" placeholder="Tenant, unit, email, phone..."></div>
+            <div><label class="stat-label">Status</label><select id="leaseStatusFilter"><option value="active">Active</option><option value="ended">Ended</option><option value="">All</option></select></div>
+            <button id="addLeaseBtn" class="btn btn-primary">+ Add lease</button>
+        </div>
+        <div class="text-xs text-gray-500 mb-2" id="leasesCount"></div>
+        <div class="scroll-table">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Unit</th><th>Tenant</th><th>Phone</th><th>Email</th><th>Start</th><th>End</th><th class="text-right">Rate</th><th>Paid through</th><th>Status</th><th></th>
+                </tr></thead>
+                <tbody id="leasesTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ============ PAYMENTS ============ -->
+    <section id="tab-payments" class="tab-panel hidden">
+        <div class="flex flex-wrap items-end gap-2 mb-4">
+            <div class="flex-1 min-w-[200px]"><label class="stat-label">Search</label><input type="text" id="paymentSearch" placeholder="Unit, tenant, method..."></div>
+            <div><label class="stat-label">From</label><input type="date" id="paymentFrom"></div>
+            <div><label class="stat-label">To</label><input type="date" id="paymentTo"></div>
+            <button id="addPaymentBtn" class="btn btn-primary">+ Record payment</button>
+        </div>
+        <div class="text-xs text-gray-500 mb-2" id="paymentsCount"></div>
+        <div class="scroll-table">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Date</th><th>Unit</th><th>Tenant</th><th class="text-right">Amount</th><th>Method</th><th>Notes</th><th></th>
+                </tr></thead>
+                <tbody id="paymentsTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ============ EXPENSES ============ -->
+    <section id="tab-expenses" class="tab-panel hidden">
+        <div class="flex flex-wrap items-end gap-2 mb-4">
+            <div class="flex-1 min-w-[200px]"><label class="stat-label">Search</label><input type="text" id="expenseSearch" placeholder="Category, vendor, notes..."></div>
+            <div><label class="stat-label">From</label><input type="date" id="expenseFrom"></div>
+            <div><label class="stat-label">To</label><input type="date" id="expenseTo"></div>
+            <button id="addExpenseBtn" class="btn btn-primary">+ Record expense</button>
+        </div>
+        <div class="text-xs text-gray-500 mb-2" id="expensesCount"></div>
+        <div class="scroll-table">
+            <table class="w-full">
+                <thead><tr>
+                    <th>Date</th><th>Category</th><th>Vendor</th><th class="text-right">Amount</th><th>Notes</th><th></th>
+                </tr></thead>
+                <tbody id="expensesTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ============ IMPORT / EXPORT ============ -->
+    <section id="tab-io" class="tab-panel hidden">
+        <div class="grid md:grid-cols-2 gap-6">
+            <div class="bg-white border border-gray-200 rounded-lg p-4">
+                <h2 class="text-lg font-semibold mb-2">Import CSV</h2>
+                <p class="text-sm text-gray-600 mb-4">Load your data at the start of a session. Pick the file type, then choose your CSV. The header row must match the expected columns (see Help tab).</p>
+                <div class="space-y-3">
+                    <div class="flex items-center gap-2">
+                        <label class="w-28 text-sm font-medium">Units:</label>
+                        <input type="file" id="importUnits" accept=".csv" class="text-sm">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="w-28 text-sm font-medium">Leases:</label>
+                        <input type="file" id="importLeases" accept=".csv" class="text-sm">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="w-28 text-sm font-medium">Payments:</label>
+                        <input type="file" id="importPayments" accept=".csv" class="text-sm">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="w-28 text-sm font-medium">Expenses:</label>
+                        <input type="file" id="importExpenses" accept=".csv" class="text-sm">
+                    </div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <button id="loadDemoBtn" class="btn btn-secondary">Load demo data</button>
+                    <button id="clearAllBtn" class="btn btn-danger ml-2">Clear all data</button>
+                </div>
+                <div id="importStatus" class="mt-3 text-sm"></div>
+            </div>
+
+            <div class="bg-white border border-gray-200 rounded-lg p-4">
+                <h2 class="text-lg font-semibold mb-2">Export CSV</h2>
+                <p class="text-sm text-gray-600 mb-4">Download current data before closing the browser so nothing is lost. Save these to a folder you back up (Dropbox, Google Drive, etc.).</p>
+                <div class="space-y-2">
+                    <button class="btn btn-secondary w-full text-left" data-export="units">Export units.csv</button>
+                    <button class="btn btn-secondary w-full text-left" data-export="leases">Export leases.csv</button>
+                    <button class="btn btn-secondary w-full text-left" data-export="payments">Export payments.csv</button>
+                    <button class="btn btn-secondary w-full text-left" data-export="expenses">Export expenses.csv</button>
+                    <button id="exportAllBtn" class="btn btn-primary w-full mt-2">Export all (4 files)</button>
+                </div>
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <h3 class="text-sm font-semibold mb-2">Sample templates</h3>
+                    <p class="text-xs text-gray-600 mb-2">Download an empty template with just the header row.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button class="btn btn-secondary text-xs" data-sample="units">units</button>
+                        <button class="btn btn-secondary text-xs" data-sample="leases">leases</button>
+                        <button class="btn btn-secondary text-xs" data-sample="payments">payments</button>
+                        <button class="btn btn-secondary text-xs" data-sample="expenses">expenses</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ HELP ============ -->
+    <section id="tab-help" class="tab-panel hidden">
+        <div class="bg-white border border-gray-200 rounded-lg p-5 prose max-w-none text-sm">
+            <h2 class="text-lg font-semibold mb-2">Weekly workflow</h2>
+            <ol class="list-decimal pl-5 space-y-1 mb-4">
+                <li>Open <b>Import / Export</b> and load your four CSVs (units, leases, payments, expenses).</li>
+                <li>Record this week's payments under <b>Payments</b> and this week's expenses under <b>Expenses</b>. As you log payments, update the lease's <b>paid_through</b> date on the <b>Tenants &amp; Leases</b> tab.</li>
+                <li>Open <b>Weekly Report</b>. Click <em>This week</em> (or pick any Monday) and review. Click <b>Print / Save PDF</b> for a clean copy.</li>
+                <li>Before closing the browser, go back to <b>Import / Export</b> and click <b>Export all (4 files)</b>. Save them over your working copies.</li>
+            </ol>
+
+            <h2 class="text-lg font-semibold mb-2">CSV column reference</h2>
+            <p class="mb-2">Dates are <code>YYYY-MM-DD</code>. Amounts are plain numbers (e.g., <code>125.00</code>, no <code>$</code>).</p>
+
+            <h3 class="font-semibold mt-3">units.csv</h3>
+            <p class="text-xs"><code>unit_id, size, monthly_rate, location, notes</code></p>
+            <ul class="list-disc pl-5 text-xs"><li><b>unit_id</b> — your label, e.g. <code>A-101</code>. Must be unique.</li><li><b>size</b> — free text, e.g. <code>5x10</code>, <code>10x20</code>, <code>Climate 10x10</code>.</li><li><b>monthly_rate</b> — list/standard rate for this unit. The lease's rate overrides this for billing.</li></ul>
+
+            <h3 class="font-semibold mt-3">leases.csv</h3>
+            <p class="text-xs"><code>lease_id, unit_id, tenant_name, tenant_email, tenant_phone, start_date, end_date, monthly_rate, paid_through, status</code></p>
+            <ul class="list-disc pl-5 text-xs">
+                <li><b>lease_id</b> — unique ID; auto-generated if blank.</li>
+                <li><b>end_date</b> — leave blank for month-to-month. Set to flag upcoming move-outs.</li>
+                <li><b>paid_through</b> — last day this tenant has paid for. Drives the past-due report.</li>
+                <li><b>status</b> — <code>active</code> or <code>ended</code>. Only active leases count toward occupancy.</li>
+            </ul>
+
+            <h3 class="font-semibold mt-3">payments.csv</h3>
+            <p class="text-xs"><code>payment_id, date, lease_id, unit_id, tenant_name, amount, method, notes</code></p>
+
+            <h3 class="font-semibold mt-3">expenses.csv</h3>
+            <p class="text-xs"><code>expense_id, date, category, amount, vendor, notes</code></p>
+
+            <h2 class="text-lg font-semibold mt-5 mb-2">How numbers are calculated</h2>
+            <ul class="list-disc pl-5 text-xs space-y-1">
+                <li><b>Occupied</b> — units with at least one <code>active</code> lease.</li>
+                <li><b>Expected monthly rent</b> — sum of monthly_rate across all active leases.</li>
+                <li><b>Revenue this week</b> — sum of payment amounts with date in Mon–Sun of the selected week.</li>
+                <li><b>Past-due</b> — active leases where <code>paid_through</code> &lt; today. Estimated owed = (days late / 30) × monthly_rate.</li>
+                <li><b>Move-ins / move-outs this week</b> — leases whose <code>start_date</code> or <code>end_date</code> falls in the report week.</li>
+                <li><b>Upcoming move-outs</b> — active leases with <code>end_date</code> within 14 days of today.</li>
+            </ul>
+
+            <h2 class="text-lg font-semibold mt-5 mb-2">Heads-up about CSV-only storage</h2>
+            <p class="text-xs">This app keeps data in memory only. If you refresh or close the browser before exporting, your edits are lost. Always export at the end of a session, and treat the CSV files in your folder as the source of truth.</p>
+        </div>
+    </section>
+</div>
+
+<!-- ============ MODAL ============ -->
+<div id="modalBackdrop" class="hidden fixed inset-0 bg-black/40 z-40 items-center justify-center" style="display:none">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-lg p-5 mx-4">
+        <div class="flex items-center justify-between mb-3">
+            <h3 id="modalTitle" class="text-lg font-semibold"></h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">&times;</button>
+        </div>
+        <div id="modalBody" class="space-y-3"></div>
+        <div class="flex justify-end gap-2 mt-5">
+            <button onclick="closeModal()" class="btn btn-secondary">Cancel</button>
+            <button id="modalSave" class="btn btn-primary">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============ STATE ============
+const state = {
+    units: [],
+    leases: [],
+    payments: [],
+    expenses: [],
+};
+
+const UNIT_COLS    = ['unit_id','size','monthly_rate','location','notes'];
+const LEASE_COLS   = ['lease_id','unit_id','tenant_name','tenant_email','tenant_phone','start_date','end_date','monthly_rate','paid_through','status'];
+const PAYMENT_COLS = ['payment_id','date','lease_id','unit_id','tenant_name','amount','method','notes'];
+const EXPENSE_COLS = ['expense_id','date','category','amount','vendor','notes'];
+
+const COLS = { units: UNIT_COLS, leases: LEASE_COLS, payments: PAYMENT_COLS, expenses: EXPENSE_COLS };
+
+// ============ CSV PARSING ============
+function parseCSV(text) {
+    // Strip BOM
+    text = text.replace(/^﻿/, '');
+    const rows = [];
+    let cur = [], field = '', i = 0, inQuotes = false;
+    while (i < text.length) {
+        const c = text[i];
+        if (inQuotes) {
+            if (c === '"') {
+                if (text[i+1] === '"') { field += '"'; i += 2; continue; }
+                inQuotes = false; i++; continue;
+            }
+            field += c; i++;
+        } else {
+            if (c === '"') { inQuotes = true; i++; continue; }
+            if (c === ',') { cur.push(field); field = ''; i++; continue; }
+            if (c === '\r') { i++; continue; }
+            if (c === '\n') { cur.push(field); rows.push(cur); cur = []; field = ''; i++; continue; }
+            field += c; i++;
+        }
+    }
+    if (field.length > 0 || cur.length > 0) { cur.push(field); rows.push(cur); }
+    if (rows.length === 0) return [];
+    const headers = rows[0].map(h => h.trim());
+    return rows.slice(1).filter(r => r.some(v => v && v.trim() !== '')).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = (r[idx] !== undefined ? r[idx].trim() : ''));
+        return obj;
+    });
+}
+
+function toCSV(rows, columns) {
+    const esc = v => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+    };
+    const lines = [columns.join(',')];
+    rows.forEach(r => lines.push(columns.map(c => esc(r[c])).join(',')));
+    return lines.join('\n');
+}
+
+function downloadFile(filename, content) {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+// ============ DATE HELPERS ============
+function todayISO() {
+    const d = new Date();
+    return d.toISOString().slice(0, 10);
+}
+function parseDate(s) {
+    if (!s) return null;
+    const d = new Date(s + 'T00:00:00');
+    return isNaN(d.getTime()) ? null : d;
+}
+function fmtDate(s) { return s || ''; }
+function daysBetween(aISO, bISO) {
+    const a = parseDate(aISO), b = parseDate(bISO);
+    if (!a || !b) return null;
+    return Math.round((b - a) / 86400000);
+}
+function weekRange(anchorISO) {
+    // Returns Mon..Sun ISO bounds around the anchor date.
+    const d = parseDate(anchorISO) || new Date();
+    const day = d.getDay(); // 0=Sun..6=Sat
+    const diffToMon = (day === 0 ? -6 : 1 - day);
+    const start = new Date(d); start.setDate(d.getDate() + diffToMon);
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
+}
+function addDaysISO(iso, n) {
+    const d = parseDate(iso); if (!d) return '';
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0,10);
+}
+function fmtMoney(n) {
+    const v = Number(n) || 0;
+    return (v < 0 ? '-' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+
+// ============ COMPUTATIONS ============
+function activeLeaseForUnit(unitId, asOf = todayISO()) {
+    return state.leases.find(l => l.unit_id === unitId && l.status === 'active');
+}
+function occupancySnapshot(asOf = todayISO()) {
+    const active = state.leases.filter(l => l.status === 'active');
+    const occupiedUnits = new Set(active.map(l => l.unit_id));
+    const total = state.units.length;
+    const occupied = state.units.filter(u => occupiedUnits.has(u.unit_id)).length;
+    const vacant = total - occupied;
+    const expectedRent = active.reduce((s, l) => s + num(l.monthly_rate), 0);
+    return { total, occupied, vacant, occPct: total ? Math.round((occupied / total) * 100) : 0, expectedRent };
+}
+function turnoverInWeek(weekStart, weekEnd) {
+    const moveIns  = state.leases.filter(l => l.start_date && l.start_date >= weekStart && l.start_date <= weekEnd);
+    const moveOuts = state.leases.filter(l => l.end_date   && l.end_date   >= weekStart && l.end_date   <= weekEnd);
+    return { moveIns: moveIns.length, moveOuts: moveOuts.length };
+}
+function paymentsInRange(start, end) {
+    return state.payments.filter(p => p.date && p.date >= start && p.date <= end);
+}
+function expensesInRange(start, end) {
+    return state.expenses.filter(e => e.date && e.date >= start && e.date <= end);
+}
+function overdueList(asOf = todayISO()) {
+    const out = [];
+    for (const l of state.leases) {
+        if (l.status !== 'active') continue;
+        const pt = l.paid_through;
+        if (!pt) continue;
+        if (pt >= asOf) continue;
+        const days = daysBetween(pt, asOf);
+        const rate = num(l.monthly_rate);
+        const est = (days / 30) * rate;
+        out.push({ lease: l, daysLate: days, estOwed: est });
+    }
+    return out.sort((a, b) => b.daysLate - a.daysLate);
+}
+function upcomingMoveOuts(asOf = todayISO(), daysAhead = 14) {
+    const limit = addDaysISO(asOf, daysAhead);
+    return state.leases
+        .filter(l => l.status === 'active' && l.end_date && l.end_date >= asOf && l.end_date <= limit)
+        .sort((a, b) => a.end_date.localeCompare(b.end_date));
+}
+
+// ============ RENDERING ============
+let activeTab = 'dashboard';
+function showTab(name) {
+    activeTab = name;
+    document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+    document.getElementById('tab-' + name).classList.remove('hidden');
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    renderAll();
+}
+function renderAll() {
+    document.getElementById('todayLabel').textContent = 'Today: ' + todayISO();
+    document.getElementById('dataSummary').textContent =
+        `${state.units.length} units · ${state.leases.filter(l=>l.status==='active').length} active leases · ${state.payments.length} payments · ${state.expenses.length} expenses`;
+    if (activeTab === 'dashboard') renderDashboard();
+    if (activeTab === 'units') renderUnits();
+    if (activeTab === 'leases') renderLeases();
+    if (activeTab === 'payments') renderPayments();
+    if (activeTab === 'expenses') renderExpenses();
+}
+
+function renderDashboard() {
+    const anchor = document.getElementById('reportWeek').value || todayISO();
+    const { start, end } = weekRange(anchor);
+    document.getElementById('reportRange').textContent = `Reporting on ${start} → ${end}`;
+
+    const occ = occupancySnapshot();
+    document.getElementById('statTotalUnits').textContent = occ.total;
+    document.getElementById('statOccupied').textContent = occ.occupied;
+    document.getElementById('statVacant').textContent = occ.vacant;
+    document.getElementById('statOccPct').textContent = occ.occPct + '%';
+    document.getElementById('statExpectedRent').textContent = fmtMoney(occ.expectedRent);
+
+    const turn = turnoverInWeek(start, end);
+    document.getElementById('statMoveIns').textContent = turn.moveIns;
+    document.getElementById('statMoveOuts').textContent = turn.moveOuts;
+    const net = turn.moveIns - turn.moveOuts;
+    document.getElementById('statNetTurn').textContent = (net > 0 ? '+' : '') + net;
+
+    const wp = paymentsInRange(start, end);
+    const we = expensesInRange(start, end);
+    const rev = wp.reduce((s, p) => s + num(p.amount), 0);
+    const exp = we.reduce((s, e) => s + num(e.amount), 0);
+    document.getElementById('statRevenue').textContent = fmtMoney(rev);
+    document.getElementById('statExpenses').textContent = fmtMoney(exp);
+    const netInc = rev - exp;
+    const netEl = document.getElementById('statNet');
+    netEl.textContent = fmtMoney(netInc);
+    netEl.className = 'stat-num ' + (netInc >= 0 ? 'text-green-700' : 'text-red-700');
+
+    const overdue = overdueList();
+    document.getElementById('statPastDue').textContent = fmtMoney(overdue.reduce((s, o) => s + o.estOwed, 0));
+    document.getElementById('overdueTable').innerHTML = overdue.length
+        ? overdue.map(o => `<tr>
+            <td>${escapeHtml(o.lease.unit_id)}</td>
+            <td>${escapeHtml(o.lease.tenant_name)}</td>
+            <td>${o.lease.paid_through}</td>
+            <td><span class="pill ${o.daysLate > 30 ? 'pill-red' : 'pill-amber'}">${o.daysLate}d</span></td>
+            <td class="text-right">${fmtMoney(o.estOwed)}</td>
+            <td class="text-xs text-gray-600">${escapeHtml(o.lease.tenant_phone || '')} ${o.lease.tenant_email ? '· ' + escapeHtml(o.lease.tenant_email) : ''}</td>
+        </tr>`).join('')
+        : '<tr><td colspan="6" class="text-center text-gray-500 py-4">No past-due tenants 🎉</td></tr>';
+
+    const upcoming = upcomingMoveOuts();
+    document.getElementById('upcomingTable').innerHTML = upcoming.length
+        ? upcoming.map(l => `<tr>
+            <td>${escapeHtml(l.unit_id)}</td>
+            <td>${escapeHtml(l.tenant_name)}</td>
+            <td>${l.end_date}</td>
+            <td>${daysBetween(todayISO(), l.end_date)}d</td>
+            <td class="text-xs text-gray-600">${escapeHtml(l.tenant_phone || '')} ${l.tenant_email ? '· ' + escapeHtml(l.tenant_email) : ''}</td>
+        </tr>`).join('')
+        : '<tr><td colspan="5" class="text-center text-gray-500 py-4">No leases ending in the next 14 days.</td></tr>';
+
+    document.getElementById('weekPaymentsTable').innerHTML = wp.length
+        ? wp.sort((a,b) => a.date.localeCompare(b.date)).map(p => `<tr>
+            <td>${p.date}</td>
+            <td>${escapeHtml(p.unit_id || '')}</td>
+            <td>${escapeHtml(p.tenant_name || '')}</td>
+            <td class="text-right">${fmtMoney(p.amount)}</td>
+            <td>${escapeHtml(p.method || '')}</td>
+            <td class="text-xs text-gray-600">${escapeHtml(p.notes || '')}</td>
+        </tr>`).join('') + `<tr class="font-semibold"><td colspan="3" class="text-right">Total</td><td class="text-right">${fmtMoney(rev)}</td><td colspan="2"></td></tr>`
+        : '<tr><td colspan="6" class="text-center text-gray-500 py-4">No payments logged for this week.</td></tr>';
+
+    document.getElementById('weekExpensesTable').innerHTML = we.length
+        ? we.sort((a,b) => a.date.localeCompare(b.date)).map(e => `<tr>
+            <td>${e.date}</td>
+            <td>${escapeHtml(e.category || '')}</td>
+            <td>${escapeHtml(e.vendor || '')}</td>
+            <td class="text-right">${fmtMoney(e.amount)}</td>
+            <td class="text-xs text-gray-600">${escapeHtml(e.notes || '')}</td>
+        </tr>`).join('') + `<tr class="font-semibold"><td colspan="3" class="text-right">Total</td><td class="text-right">${fmtMoney(exp)}</td><td></td></tr>`
+        : '<tr><td colspan="5" class="text-center text-gray-500 py-4">No expenses logged for this week.</td></tr>';
+}
+
+function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderUnits() {
+    const q = document.getElementById('unitSearch').value.toLowerCase();
+    const sizeFilter = document.getElementById('unitSizeFilter').value;
+    const statusFilter = document.getElementById('unitStatusFilter').value;
+
+    const sizes = [...new Set(state.units.map(u => u.size).filter(Boolean))].sort();
+    const sel = document.getElementById('unitSizeFilter');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All</option>' + sizes.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    sel.value = cur;
+
+    const occupiedIds = new Set(state.leases.filter(l => l.status === 'active').map(l => l.unit_id));
+    let rows = state.units.map(u => {
+        const lease = activeLeaseForUnit(u.unit_id);
+        return { ...u, _occupied: occupiedIds.has(u.unit_id), _tenant: lease ? lease.tenant_name : '' };
+    });
+    if (q) rows = rows.filter(u => Object.values(u).some(v => String(v||'').toLowerCase().includes(q)));
+    if (sizeFilter) rows = rows.filter(u => u.size === sizeFilter);
+    if (statusFilter === 'occupied') rows = rows.filter(u => u._occupied);
+    if (statusFilter === 'vacant') rows = rows.filter(u => !u._occupied);
+
+    document.getElementById('unitsCount').textContent = `Showing ${rows.length} of ${state.units.length}`;
+    document.getElementById('unitsTable').innerHTML = rows.map(u => `<tr>
+        <td class="font-mono">${escapeHtml(u.unit_id)}</td>
+        <td>${escapeHtml(u.size || '')}</td>
+        <td class="text-right">${u.monthly_rate ? fmtMoney(u.monthly_rate) : ''}</td>
+        <td>${u._occupied ? '<span class="pill pill-green">Occupied</span>' : '<span class="pill pill-gray">Vacant</span>'}</td>
+        <td>${escapeHtml(u._tenant)}</td>
+        <td class="text-xs text-gray-600">${escapeHtml(u.notes || '')}</td>
+        <td class="text-right"><button class="text-xs text-blue-600 hover:underline" onclick="editUnit('${escapeHtml(u.unit_id)}')">Edit</button>
+        <button class="text-xs text-red-600 hover:underline ml-2" onclick="deleteUnit('${escapeHtml(u.unit_id)}')">Delete</button></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="text-center text-gray-500 py-4">No units. Import a units.csv or click + Add unit.</td></tr>';
+}
+
+function renderLeases() {
+    const q = document.getElementById('leaseSearch').value.toLowerCase();
+    const statusFilter = document.getElementById('leaseStatusFilter').value;
+    let rows = [...state.leases];
+    if (statusFilter) rows = rows.filter(l => l.status === statusFilter);
+    if (q) rows = rows.filter(l => Object.values(l).some(v => String(v||'').toLowerCase().includes(q)));
+    document.getElementById('leasesCount').textContent = `Showing ${rows.length} of ${state.leases.length}`;
+    document.getElementById('leasesTable').innerHTML = rows.map(l => {
+        const today = todayISO();
+        const overdue = l.status === 'active' && l.paid_through && l.paid_through < today;
+        return `<tr>
+            <td class="font-mono">${escapeHtml(l.unit_id)}</td>
+            <td>${escapeHtml(l.tenant_name)}</td>
+            <td class="text-xs">${escapeHtml(l.tenant_phone || '')}</td>
+            <td class="text-xs">${escapeHtml(l.tenant_email || '')}</td>
+            <td>${l.start_date || ''}</td>
+            <td>${l.end_date || '<span class="text-gray-400">—</span>'}</td>
+            <td class="text-right">${l.monthly_rate ? fmtMoney(l.monthly_rate) : ''}</td>
+            <td>${overdue ? '<span class="pill pill-red">' + l.paid_through + '</span>' : (l.paid_through || '')}</td>
+            <td>${l.status === 'active' ? '<span class="pill pill-green">Active</span>' : '<span class="pill pill-gray">Ended</span>'}</td>
+            <td class="text-right"><button class="text-xs text-blue-600 hover:underline" onclick="editLease('${escapeHtml(l.lease_id)}')">Edit</button>
+            <button class="text-xs text-red-600 hover:underline ml-2" onclick="deleteLease('${escapeHtml(l.lease_id)}')">Delete</button></td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="10" class="text-center text-gray-500 py-4">No leases. Import a leases.csv or click + Add lease.</td></tr>';
+}
+
+function renderPayments() {
+    const q = document.getElementById('paymentSearch').value.toLowerCase();
+    const from = document.getElementById('paymentFrom').value;
+    const to = document.getElementById('paymentTo').value;
+    let rows = [...state.payments];
+    if (from) rows = rows.filter(p => p.date >= from);
+    if (to) rows = rows.filter(p => p.date <= to);
+    if (q) rows = rows.filter(p => Object.values(p).some(v => String(v||'').toLowerCase().includes(q)));
+    rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const total = rows.reduce((s, p) => s + num(p.amount), 0);
+    document.getElementById('paymentsCount').textContent = `Showing ${rows.length} of ${state.payments.length} · Total ${fmtMoney(total)}`;
+    document.getElementById('paymentsTable').innerHTML = rows.map(p => `<tr>
+        <td>${p.date}</td>
+        <td class="font-mono">${escapeHtml(p.unit_id || '')}</td>
+        <td>${escapeHtml(p.tenant_name || '')}</td>
+        <td class="text-right">${fmtMoney(p.amount)}</td>
+        <td>${escapeHtml(p.method || '')}</td>
+        <td class="text-xs text-gray-600">${escapeHtml(p.notes || '')}</td>
+        <td class="text-right"><button class="text-xs text-blue-600 hover:underline" onclick="editPayment('${escapeHtml(p.payment_id)}')">Edit</button>
+        <button class="text-xs text-red-600 hover:underline ml-2" onclick="deletePayment('${escapeHtml(p.payment_id)}')">Delete</button></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="text-center text-gray-500 py-4">No payments yet.</td></tr>';
+}
+
+function renderExpenses() {
+    const q = document.getElementById('expenseSearch').value.toLowerCase();
+    const from = document.getElementById('expenseFrom').value;
+    const to = document.getElementById('expenseTo').value;
+    let rows = [...state.expenses];
+    if (from) rows = rows.filter(e => e.date >= from);
+    if (to) rows = rows.filter(e => e.date <= to);
+    if (q) rows = rows.filter(e => Object.values(e).some(v => String(v||'').toLowerCase().includes(q)));
+    rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const total = rows.reduce((s, e) => s + num(e.amount), 0);
+    document.getElementById('expensesCount').textContent = `Showing ${rows.length} of ${state.expenses.length} · Total ${fmtMoney(total)}`;
+    document.getElementById('expensesTable').innerHTML = rows.map(e => `<tr>
+        <td>${e.date}</td>
+        <td>${escapeHtml(e.category || '')}</td>
+        <td>${escapeHtml(e.vendor || '')}</td>
+        <td class="text-right">${fmtMoney(e.amount)}</td>
+        <td class="text-xs text-gray-600">${escapeHtml(e.notes || '')}</td>
+        <td class="text-right"><button class="text-xs text-blue-600 hover:underline" onclick="editExpense('${escapeHtml(e.expense_id)}')">Edit</button>
+        <button class="text-xs text-red-600 hover:underline ml-2" onclick="deleteExpense('${escapeHtml(e.expense_id)}')">Delete</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="text-center text-gray-500 py-4">No expenses yet.</td></tr>';
+}
+
+// ============ MODAL / CRUD ============
+function openModal(title, fields, current, onSave) {
+    document.getElementById('modalTitle').textContent = title;
+    const body = document.getElementById('modalBody');
+    body.innerHTML = fields.map(f => `
+        <div>
+            <label class="stat-label">${f.label}${f.required ? ' *' : ''}</label>
+            ${f.type === 'select'
+                ? `<select data-key="${f.key}">${f.options.map(o => `<option value="${escapeHtml(o)}" ${current[f.key]===o?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`
+                : f.type === 'textarea'
+                ? `<textarea data-key="${f.key}" rows="2">${escapeHtml(current[f.key] || '')}</textarea>`
+                : `<input type="${f.type || 'text'}" data-key="${f.key}" value="${escapeHtml(current[f.key] || '')}" ${f.step ? `step="${f.step}"` : ''}>`}
+        </div>`).join('');
+    document.getElementById('modalSave').onclick = () => {
+        const updated = { ...current };
+        body.querySelectorAll('[data-key]').forEach(el => updated[el.dataset.key] = el.value.trim());
+        onSave(updated);
+        closeModal();
+    };
+    document.getElementById('modalBackdrop').style.display = 'flex';
+}
+function closeModal() { document.getElementById('modalBackdrop').style.display = 'none'; }
+
+function genId(prefix) { return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+function addUnit() {
+    openModal('Add unit', [
+        { key: 'unit_id', label: 'Unit ID', required: true },
+        { key: 'size', label: 'Size (e.g. 10x10)' },
+        { key: 'monthly_rate', label: 'Monthly rate ($)', type: 'number', step: '0.01' },
+        { key: 'location', label: 'Location / building' },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+    ], {}, u => {
+        if (!u.unit_id) return alert('Unit ID required');
+        if (state.units.some(x => x.unit_id === u.unit_id)) return alert('Unit ID already exists');
+        state.units.push(u); renderAll();
+    });
+}
+function editUnit(id) {
+    const u = state.units.find(x => x.unit_id === id); if (!u) return;
+    openModal('Edit unit ' + id, [
+        { key: 'unit_id', label: 'Unit ID', required: true },
+        { key: 'size', label: 'Size' },
+        { key: 'monthly_rate', label: 'Monthly rate ($)', type: 'number', step: '0.01' },
+        { key: 'location', label: 'Location / building' },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+    ], u, updated => { Object.assign(u, updated); renderAll(); });
+}
+function deleteUnit(id) {
+    if (!confirm('Delete unit ' + id + '?')) return;
+    state.units = state.units.filter(u => u.unit_id !== id);
+    renderAll();
+}
+
+function addLease() {
+    const unitOptions = [''].concat(state.units.map(u => u.unit_id));
+    openModal('Add lease', [
+        { key: 'unit_id', label: 'Unit', type: 'select', options: unitOptions, required: true },
+        { key: 'tenant_name', label: 'Tenant name', required: true },
+        { key: 'tenant_phone', label: 'Phone' },
+        { key: 'tenant_email', label: 'Email', type: 'email' },
+        { key: 'start_date', label: 'Start date', type: 'date' },
+        { key: 'end_date', label: 'End date (optional)', type: 'date' },
+        { key: 'monthly_rate', label: 'Monthly rate ($)', type: 'number', step: '0.01' },
+        { key: 'paid_through', label: 'Paid through (last day covered)', type: 'date' },
+        { key: 'status', label: 'Status', type: 'select', options: ['active','ended'] },
+    ], { status: 'active', start_date: todayISO() }, l => {
+        if (!l.unit_id || !l.tenant_name) return alert('Unit and tenant required');
+        l.lease_id = genId('L');
+        state.leases.push(l); renderAll();
+    });
+}
+function editLease(id) {
+    const l = state.leases.find(x => x.lease_id === id); if (!l) return;
+    const unitOptions = [''].concat(state.units.map(u => u.unit_id));
+    openModal('Edit lease', [
+        { key: 'unit_id', label: 'Unit', type: 'select', options: unitOptions, required: true },
+        { key: 'tenant_name', label: 'Tenant name', required: true },
+        { key: 'tenant_phone', label: 'Phone' },
+        { key: 'tenant_email', label: 'Email', type: 'email' },
+        { key: 'start_date', label: 'Start date', type: 'date' },
+        { key: 'end_date', label: 'End date', type: 'date' },
+        { key: 'monthly_rate', label: 'Monthly rate ($)', type: 'number', step: '0.01' },
+        { key: 'paid_through', label: 'Paid through', type: 'date' },
+        { key: 'status', label: 'Status', type: 'select', options: ['active','ended'] },
+    ], l, updated => { Object.assign(l, updated); renderAll(); });
+}
+function deleteLease(id) {
+    if (!confirm('Delete this lease?')) return;
+    state.leases = state.leases.filter(l => l.lease_id !== id);
+    renderAll();
+}
+
+function addPayment() {
+    const leaseOptions = [''].concat(state.leases.filter(l => l.status === 'active').map(l => `${l.unit_id} — ${l.tenant_name}`));
+    openModal('Record payment', [
+        { key: 'date', label: 'Date', type: 'date', required: true },
+        { key: '_leaseLookup', label: 'Active lease', type: 'select', options: leaseOptions },
+        { key: 'unit_id', label: 'Unit ID', required: true },
+        { key: 'tenant_name', label: 'Tenant name' },
+        { key: 'amount', label: 'Amount ($)', type: 'number', step: '0.01', required: true },
+        { key: 'method', label: 'Method (cash/check/card/ACH)' },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+    ], { date: todayISO(), method: 'card' }, p => {
+        if (!p.amount || !p.unit_id) return alert('Amount and Unit required');
+        if (p._leaseLookup) {
+            const [unit, ...rest] = p._leaseLookup.split(' — ');
+            const l = state.leases.find(x => x.unit_id === unit && x.tenant_name === rest.join(' — '));
+            if (l) { p.unit_id = l.unit_id; p.tenant_name = l.tenant_name; p.lease_id = l.lease_id; }
+        }
+        delete p._leaseLookup;
+        p.payment_id = genId('P');
+        state.payments.push(p); renderAll();
+    });
+}
+function editPayment(id) {
+    const p = state.payments.find(x => x.payment_id === id); if (!p) return;
+    openModal('Edit payment', [
+        { key: 'date', label: 'Date', type: 'date' },
+        { key: 'unit_id', label: 'Unit ID' },
+        { key: 'tenant_name', label: 'Tenant name' },
+        { key: 'amount', label: 'Amount ($)', type: 'number', step: '0.01' },
+        { key: 'method', label: 'Method' },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+    ], p, updated => { Object.assign(p, updated); renderAll(); });
+}
+function deletePayment(id) {
+    if (!confirm('Delete this payment?')) return;
+    state.payments = state.payments.filter(p => p.payment_id !== id);
+    renderAll();
+}
+
+function addExpense() {
+    openModal('Record expense', [
+        { key: 'date', label: 'Date', type: 'date', required: true },
+        { key: 'category', label: 'Category', type: 'select', options: ['Utilities','Maintenance','Supplies','Insurance','Taxes','Marketing','Payroll','Software','Other'] },
+        { key: 'vendor', label: 'Vendor' },
+        { key: 'amount', label: 'Amount ($)', type: 'number', step: '0.01', required: true },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+    ], { date: todayISO() }, e => {
+        if (!e.amount) return alert('Amount required');
+        e.expense_id = genId('E');
+        state.expenses.push(e); renderAll();
+    });
+}
+function editExpense(id) {
+    const e = state.expenses.find(x => x.expense_id === id); if (!e) return;
+    openModal('Edit expense', [
+        { key: 'date', label: 'Date', type: 'date' },
+        { key: 'category', label: 'Category', type: 'select', options: ['Utilities','Maintenance','Supplies','Insurance','Taxes','Marketing','Payroll','Software','Other'] },
+        { key: 'vendor', label: 'Vendor' },
+        { key: 'amount', label: 'Amount ($)', type: 'number', step: '0.01' },
+        { key: 'notes', label: 'Notes', type: 'textarea' },
+    ], e, updated => { Object.assign(e, updated); renderAll(); });
+}
+function deleteExpense(id) {
+    if (!confirm('Delete this expense?')) return;
+    state.expenses = state.expenses.filter(e => e.expense_id !== id);
+    renderAll();
+}
+
+// ============ IMPORT / EXPORT ============
+function readFile(input, kind) {
+    const file = input.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+        try {
+            const rows = parseCSV(reader.result);
+            state[kind] = rows;
+            // Backfill IDs for rows missing them.
+            const idCol = kind === 'units' ? 'unit_id'
+                        : kind === 'leases' ? 'lease_id'
+                        : kind === 'payments' ? 'payment_id' : 'expense_id';
+            const prefix = idCol[0].toUpperCase();
+            state[kind].forEach(r => { if (!r[idCol]) r[idCol] = genId(prefix); });
+            document.getElementById('importStatus').innerHTML += `<div class="text-green-700">✓ Loaded ${rows.length} ${kind}</div>`;
+            renderAll();
+        } catch (err) {
+            document.getElementById('importStatus').innerHTML += `<div class="text-red-700">✗ Error loading ${kind}: ${escapeHtml(err.message)}</div>`;
+        }
+    };
+    reader.readAsText(file);
+}
+
+function exportData(kind) {
+    const cols = COLS[kind];
+    downloadFile(kind + '.csv', toCSV(state[kind], cols));
+}
+
+function downloadSample(kind) {
+    downloadFile(kind + '_template.csv', COLS[kind].join(','));
+}
+
+// ============ DEMO DATA ============
+function loadDemo() {
+    state.units = [];
+    state.leases = [];
+    state.payments = [];
+    state.expenses = [];
+    const sizes = [
+        { size: '5x5',   rate: 55 },
+        { size: '5x10',  rate: 85 },
+        { size: '10x10', rate: 135 },
+        { size: '10x15', rate: 175 },
+        { size: '10x20', rate: 225 },
+        { size: 'Climate 10x10', rate: 175 },
+    ];
+    // 240 units across buildings A–F
+    for (const b of ['A','B','C','D']) {
+        for (let i = 1; i <= 60; i++) {
+            const s = sizes[(i + b.charCodeAt(0)) % sizes.length];
+            state.units.push({
+                unit_id: `${b}-${String(i).padStart(3,'0')}`,
+                size: s.size,
+                monthly_rate: s.rate.toString(),
+                location: `Building ${b}`,
+                notes: '',
+            });
+        }
+    }
+    const firstNames = ['Alex','Jordan','Sam','Taylor','Casey','Riley','Morgan','Jamie','Avery','Quinn','Drew','Skyler','Reese','Hayden','Cameron'];
+    const lastNames  = ['Smith','Johnson','Williams','Brown','Garcia','Miller','Davis','Lopez','Wilson','Anderson','Thomas','Moore','Martin','Lee','Walker'];
+    const today = new Date();
+    // ~80% occupied
+    const occupiedCount = Math.floor(state.units.length * 0.82);
+    const shuffled = [...state.units].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < occupiedCount; i++) {
+        const u = shuffled[i];
+        const start = new Date(today); start.setDate(start.getDate() - Math.floor(Math.random() * 730));
+        const ptDays = Math.floor(Math.random() * 60) - 20; // some late, most current
+        const paidThrough = new Date(today); paidThrough.setDate(paidThrough.getDate() + ptDays);
+        const hasEnd = Math.random() < 0.15;
+        const end = new Date(today); end.setDate(end.getDate() + Math.floor(Math.random() * 30) - 5);
+        state.leases.push({
+            lease_id: genId('L'),
+            unit_id: u.unit_id,
+            tenant_name: firstNames[Math.floor(Math.random()*firstNames.length)] + ' ' + lastNames[Math.floor(Math.random()*lastNames.length)],
+            tenant_email: 'tenant' + i + '@example.com',
+            tenant_phone: '555-' + String(1000 + Math.floor(Math.random()*9000)),
+            start_date: start.toISOString().slice(0,10),
+            end_date: hasEnd ? end.toISOString().slice(0,10) : '',
+            monthly_rate: u.monthly_rate,
+            paid_through: paidThrough.toISOString().slice(0,10),
+            status: 'active',
+        });
+    }
+    // Payments over last 6 weeks
+    for (let w = 0; w < 6; w++) {
+        for (const l of state.leases) {
+            if (Math.random() < 0.6) {
+                const d = new Date(today); d.setDate(d.getDate() - (w * 7) - Math.floor(Math.random() * 7));
+                state.payments.push({
+                    payment_id: genId('P'),
+                    date: d.toISOString().slice(0,10),
+                    lease_id: l.lease_id,
+                    unit_id: l.unit_id,
+                    tenant_name: l.tenant_name,
+                    amount: l.monthly_rate,
+                    method: ['card','ACH','check','cash'][Math.floor(Math.random()*4)],
+                    notes: '',
+                });
+            }
+        }
+    }
+    // Expenses
+    const cats = [
+        ['Utilities', 'City Power', 320],
+        ['Utilities', 'Water Co.', 95],
+        ['Maintenance', 'Acme Repairs', 180],
+        ['Supplies', 'Hardware Plus', 65],
+        ['Insurance', 'StoreSafe Ins.', 410],
+        ['Marketing', 'Local Ads', 75],
+    ];
+    for (let w = 0; w < 6; w++) {
+        for (const [cat, vendor, base] of cats) {
+            if (Math.random() < 0.5) {
+                const d = new Date(today); d.setDate(d.getDate() - (w * 7) - Math.floor(Math.random() * 7));
+                state.expenses.push({
+                    expense_id: genId('E'),
+                    date: d.toISOString().slice(0,10),
+                    category: cat,
+                    amount: (base + Math.floor(Math.random() * 100)).toString(),
+                    vendor,
+                    notes: '',
+                });
+            }
+        }
+    }
+    document.getElementById('importStatus').innerHTML = `<div class="text-green-700">✓ Demo data loaded: ${state.units.length} units, ${state.leases.length} leases, ${state.payments.length} payments, ${state.expenses.length} expenses.</div>`;
+    renderAll();
+}
+
+// ============ EVENTS ============
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+document.getElementById('reportWeek').addEventListener('change', renderDashboard);
+document.getElementById('thisWeekBtn').addEventListener('click', () => { document.getElementById('reportWeek').value = todayISO(); renderDashboard(); });
+
+['unitSearch','unitSizeFilter','unitStatusFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderUnits));
+['leaseSearch','leaseStatusFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderLeases));
+['paymentSearch','paymentFrom','paymentTo'].forEach(id => document.getElementById(id).addEventListener('input', renderPayments));
+['expenseSearch','expenseFrom','expenseTo'].forEach(id => document.getElementById(id).addEventListener('input', renderExpenses));
+
+document.getElementById('addUnitBtn').addEventListener('click', addUnit);
+document.getElementById('addLeaseBtn').addEventListener('click', addLease);
+document.getElementById('addPaymentBtn').addEventListener('click', addPayment);
+document.getElementById('addExpenseBtn').addEventListener('click', addExpense);
+
+document.getElementById('importUnits').addEventListener('change', e => readFile(e.target, 'units'));
+document.getElementById('importLeases').addEventListener('change', e => readFile(e.target, 'leases'));
+document.getElementById('importPayments').addEventListener('change', e => readFile(e.target, 'payments'));
+document.getElementById('importExpenses').addEventListener('change', e => readFile(e.target, 'expenses'));
+
+document.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => exportData(b.dataset.export)));
+document.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', () => downloadSample(b.dataset.sample)));
+document.getElementById('exportAllBtn').addEventListener('click', () => {
+    ['units','leases','payments','expenses'].forEach(k => exportData(k));
+});
+
+document.getElementById('loadDemoBtn').addEventListener('click', loadDemo);
+document.getElementById('clearAllBtn').addEventListener('click', () => {
+    if (!confirm('Clear all in-memory data? Make sure you exported first.')) return;
+    state.units = []; state.leases = []; state.payments = []; state.expenses = [];
+    document.getElementById('importStatus').innerHTML = '<div class="text-gray-700">Data cleared.</div>';
+    renderAll();
+});
+
+// ============ INIT ============
+document.getElementById('reportWeek').value = todayISO();
+showTab('dashboard');
+</script>
+</body>
+</html>

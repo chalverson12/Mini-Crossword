@@ -1,0 +1,6 @@
+lease_id,unit_id,tenant_name,tenant_email,tenant_phone,start_date,end_date,monthly_rate,paid_through,status
+L-0001,A-001,Alex Johnson,alex@example.com,555-0101,2024-06-15,,55,2026-05-31,active
+L-0002,A-003,Jordan Smith,jordan@example.com,555-0102,2025-01-10,,135,2026-04-30,active
+L-0003,A-005,Casey Lopez,casey@example.com,555-0103,2025-11-01,2026-05-31,225,2026-05-31,active
+L-0004,B-001,Sam Brown,sam@example.com,555-0104,2024-09-01,,85,2026-04-15,active
+L-0005,B-003,Riley Garcia,riley@example.com,555-0105,2025-03-12,,175,2026-06-15,active

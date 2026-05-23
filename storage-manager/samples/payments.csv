@@ -1,0 +1,6 @@
+payment_id,date,lease_id,unit_id,tenant_name,amount,method,notes
+P-0001,2026-05-01,L-0001,A-001,Alex Johnson,55,ACH,Auto-pay
+P-0002,2026-05-01,L-0002,A-003,Jordan Smith,135,card,
+P-0003,2026-05-03,L-0003,A-005,Casey Lopez,225,check,Check #4421
+P-0004,2026-05-15,L-0004,B-001,Sam Brown,85,cash,
+P-0005,2026-05-15,L-0005,B-003,Riley Garcia,175,ACH,
